@@ -1,300 +1,89 @@
-# RAG Engine - 博物馆智能导览
+# RAG Engine · 多场景知识导航
 
-通用的、面向多知识库场景的 RAG（检索增强生成）引擎。
+RAG Engine 是一个可配置的检索增强生成引擎，内置“博物馆智能导览”等示例，可通过 Profile 快速扩展到游戏攻略、小说设定等任何垂直知识库。
 
-## 功能特性
+## 能力一览
 
-- ✅ **通用架构**: 代码层面不包含任何垂直业务词汇，通过 Profile 配置支持多场景
-- ✅ **多场景支持**: 博物馆导览、法律咨询、游戏攻略等任意场景
-- ✅ **LLM 集成**: 基于 Eino 框架，支持 Ollama/Deepseek 等多种 LLM 后端
-- ✅ **流式响应**: 支持 SSE 流式输出，实时展示生成结果
-- ✅ **Web 界面**: 内置美观的聊天界面
+- **多 Profile 驱动**：`profiles/*.yaml` 描述知识库、提示词和 UI 话术，可同时加载多个场景并在前端一键切换。
+- **完整 RAG 流程**：从文档分块、bge-m3 向量化、Milvus 检索到 Prompt 组装、LLM 生成全链路打通。
+- **流式对话体验**：Gin + SSE 实时返回回答，支持会话记忆，可按场景独立开关。
+- **灵活 LLM 后端**：统一从 Eino Client 调用，可在 Profile 中切换 Deepseek API 或本地 Ollama。
+- **工具级导入器**：`cmd/importer` 根据 Profile 配置完成清洗、分块、批量入库 Milvus，适合持续同步知识库。
+- **可观察性**：Zap 结构化日志吞吐 importer、server、RAG Service，易于排障与运营。
 
-## 快速开始
-
-### 1. 环境准备
-
-**必需**:
-- Go 1.24+
-- LLM API Key（Deepseek）或本地 Ollama
-
-**完整 RAG 功能需要**:
-- Ollama（用于 Embedding - bge-m3，和/或作为 LLM 后端）
-- Milvus（向量数据库）
-- Redis（会话管理，可选）
-
-#### 安装 Ollama 和 bge-m3
-
-```bash
-# 安装 Ollama
-curl -fsSL https://ollama.ai/install.sh | sh
-
-# 下载 bge-m3 模型
-ollama pull bge-m3
-
-# 验证
-ollama list
-```
-
-#### 安装 Milvus
-
-使用 Docker 快速启动：
-
-```bash
-# 下载 docker-compose.yml
-wget https://github.com/milvus-io/milvus/releases/download/v2.4.1/milvus-standalone-docker-compose.yml -O docker-compose.yml
-
-# 启动 Milvus
-docker-compose up -d
-
-# 验证
-docker-compose ps
-```
-
-默认连接信息：
-- 地址：localhost:19530
-- 用户名：root
-- 密码：Milvus
-
-### 2. 配置
-
-复制环境变量模板：
-
-```bash
-cp .env.example .env
-```
-
-编辑 `.env` 文件，配置 API 密钥：
-
-```bash
-# Deepseek 配置（如果使用 Deepseek 后端）
-DEEPSEEK_API_KEY=your_actual_deepseek_api_key_here
-
-# Ollama 配置（如果使用 Ollama 后端）
-OLLAMA_HOST=http://localhost:11434
-```
-
-**获取 Deepseek API Key**:
-1. 访问 [Deepseek 开放平台](https://platform.deepseek.com/)
-2. 注册账号并创建 API Key
-3. 复制生成的 API Key
-4. 粘贴到 `.env` 文件的 `DEEPSEEK_API_KEY` 字段
-
-**LLM 后端选择**：
-
-LLM 后端不在 `.env` 中配置，而是在 **profile 配置文件** (`profiles/*.yaml`) 中的 `llm.backend` 字段设置：
-
-- 使用 Ollama：设置 `backend: "ollama"`（需安装 Ollama 和模型）
-- 使用 Deepseek：设置 `backend: "deepseek"`（需配置 API Key）
-
-其他配置（Milvus、Redis）目前可选，完整 RAG 功能需要时再配置。
-
-### 3. 安装依赖
-
-```bash
-go mod tidy
-```
-
-### 4. 导入资料到向量数据库
-
-**准备资料**：
-将博物馆展品资料（TXT 格式）放入 `data-example/museum/` 目录。项目已包含示例文件：
-- 青铜鼎.txt
-- 唐三彩.txt
-- 兵马俑.txt
-
-**运行导入工具**：
-
-```bash
-go run ./cmd/importer --profile=museum --data-dir=./data-example/museum
-```
-
-导入过程会：
-1. 加载所有文档
-2. 自动分块（800字符，100字符重叠）
-3. 使用 bge-m3 生成向量
-4. 存储到 Milvus 的 `museum_kb` collection
-
-**参数说明**：
-- `--profile`: Profile 名称（默认：museum）
-- `--data-dir`: 数据目录路径（默认：./data-example）
-- `--batch-size`: 批量处理大小（默认：10）
-
-### 5. 运行服务
-
-启动博物馆场景：
-
-```bash
-go run ./cmd/server --profile=museum
-```
-
-启动默认场景：
-
-```bash
-go run ./cmd/server --profile=default
-```
-
-### 5. 访问
-
-打开浏览器访问：
+## 架构与工作流
 
 ```
-http://localhost:8080
+┌──────────┐   go run cmd/importer      ┌─────────────┐
+│ 文档目录 │───────────────▶│ Document    │
+└──────────┘   (分块+向量化) │ Processor   │
+        │                    └─────┬───────┘
+        │                          ▼
+        │                   ┌─────────────┐
+        │                   │ Milvus 集合 │
+        │                   └─────────────┘
+        │                                  （bge-m3 via Ollama）
+        ▼
+前端问题 ──▶ Retriever ──▶ Prompt Manager ──▶ Eino/LLM ──▶ SSE 回传
+                  ▲                 │
+                  └──── Memory (Redis，可选)
 ```
 
-现在你可以：
-- 询问博物馆展品相关问题
-- 系统会自动检索相关资料
-- 基于检索结果用 LLM 生成回答
-- 实时流式显示回答内容
+## 快速上手
 
-**示例问题**：
-- "司母戊鼎是什么年代的？"
-- "唐三彩有哪些颜色？"
-- "兵马俑是在哪里发现的？"
-- "青铜器的制作工艺是怎样的？"
+1. **准备依赖**：Go 1.24+、Ollama（需拉取 `bge-m3` 并可托管推理模型）、Milvus standalone、Redis（开启记忆时使用）、Deepseek API Key（如场景指定云端模型）。
 
-## 完整工作流程
+2. **配置环境**：复制 `.env.example`，补齐 `MILVUS_*`、`REDIS_*`、`OLLAMA_HOST`、`DEEPSEEK_*` 等变量；公共参数写在 `conf.yaml`，场景差异在 `profiles/*.yaml`。
 
-```
-1. 准备资料 (TXT 文件)
-   ↓
-2. 运行 importer 导入
-   - 文档加载
-   - 文本分块
-   - bge-m3 向量化
-   - 存储到 Milvus
-   ↓
-3. 启动 server 服务
-   ↓
-4. 用户提问
-   - bge-m3 向量化问题
-   - Milvus 检索 Top-K
-   - 拼接 Prompt + 参考资料
-   - LLM 生成回答
-   - SSE 流式返回
-```
+3. **导入知识库**：
+   ```bash
+   go run ./cmd/importer --profile=museum --data-dir=./data-example/museum
+   ```
+   导入器会遍历文件 → 分块 → 批量调用 bge-m3 → 写入 `profile.collection_name` 对应 Milvus 集合。
+
+4. **启动服务**：
+   ```bash
+   go run ./cmd/server --profiles=museum,game,novel --default=museum
+   ```
+   浏览器访问 `http://localhost:8080`，即可体验多场景检索增强对话。
+
+## Profile 与定制
+
+- `profiles/museum.yaml` 展示了文档切片策略、LLM Prompt 模板、RAG Top-K、UI 文案与会话特性开关的完整写法。
+- 新增场景只需复制模板调整 `collection_name` 和提示词，然后重新导入数据并启动服务。
+- `features.enable_rag`、`features.enable_memory` 与 `conf.yaml` 的全局设置合并，允许对某个场景单独关闭检索或记忆。
+
+## Web 体验
+
+- 前端位于 `static/index.html`，Server 启动时自动注入当前加载的 Profile 列表。
+- `POST /api/chat/stream` 输出 SSE 流，问题、用户与 Session ID 均由前端携带，便于服务端做多轮记忆或埋点。
 
 ## 项目结构
 
 ```
-/rag-engine
-├── cmd/
-│   ├── importer/              # 资料导入工具
-│   └── server/                # 主服务
-├── internal/                  # 私有代码
-│   ├── config/                # 配置管理
-│   ├── container/             # 依赖注入容器
-│   ├── embedding/             # 向量化服务
-│   ├── vectorstore/           # Milvus 操作
-│   ├── llm/                   # LLM 调用（Eino）
-│   ├── rag/                   # RAG 核心逻辑
-│   ├── session/               # 会话管理
-│   ├── profile/               # Profile 管理
-│   ├── api/                   # HTTP handlers
-│   ├── logger/                # 日志组件
-│   └── types/                 # 类型定义
-├── profiles/                  # 场景配置文件
-│   ├── museum.yaml           # 博物馆场景
-│   ├── legal.yaml            # 法律咨询场景（待实现）
-│   └── default.yaml          # 默认配置
-├── static/
-│   └── index.html            # 聊天界面
-├── docs/
-│   └── requirements/          # 需求文档
-├── conf.yaml                  # 系统配置
-├── .env                       # 环境变量
-└── README.md
+cmd/
+  importer/     # 文档清洗 + 向量导入工具
+  server/       # HTTP + SSE 服务入口
+internal/
+  api/          # Gin 路由、鉴权与流式输出
+  rag/          # 检索、Prompt 构建、LLM 调度、会话写入
+  retriever/    # 向量检索封装（Milvus + bge-m3）
+  embedding/    # Ollama Embedding 客户端
+  vectorstore/  # Milvus SDK 包装
+  prompt/       # 模板与消息组装
+  memory/       # Redis 会话记忆
+  profile/      # Profile 加载与缓存
+  logger/, config/, container/ 等通用模块
+profiles/       # 各场景配置
+static/         # 前端聊天页
+docs/           # 需求与补充说明
 ```
 
-## 配置说明
+## 当前状态
 
-### Profile 配置
-
-每个场景对应一个 Profile 配置文件（`profiles/*.yaml`），包含：
-
-- **name**: Profile 名称
-- **display_name**: 显示名称
-- **collection_name**: Milvus collection 名称
-- **document**: 文档处理配置
-- **llm**: LLM 配置（模型、温度、系统提示等）
-- **rag**: RAG 配置（top_k、相似度阈值）
-- **ui**: UI 配置（标题、欢迎语、占位符）
-- **features**: 特性开关
-
-示例（`profiles/museum.yaml`）：
-
-```yaml
-name: museum
-display_name: "博物馆智能导览"
-collection_name: "museum_kb"
-
-llm:
-  backend: "ollama"         # LLM 后端：ollama 或 deepseek
-  model: "qwen2.5:7b"
-  temperature: 0.3
-  max_tokens: 1500
-  system_prompt: |
-    你是一个专业的博物馆导览助手...
-
-ui:
-  title: "博物馆智能导览"
-  welcome_message: "您好！我是博物馆智能导览助手..."
-  placeholder: "请输入展品名称或您的问题..."
-```
-
-## 添加新场景
-
-1. 在 `profiles/` 目录创建新的配置文件，如 `legal.yaml`
-2. 定义场景配置（参考 `museum.yaml`）
-3. 启动服务时指定 profile：
-
-```bash
-go run ./cmd/server --profile=legal
-```
-
-## 当前实现状态
-
-### ✅ 已实现
-
-- 配置管理（config）
-- 日志模块（logger）
-- 类型定义（types）
-- Profile 管理（profile）
-- LLM 客户端（Eino）
-- HTTP API 服务
-- SSE 流式响应
-- 静态网页界面
-
-### 🚧 待实现（完整 RAG 功能）
-
-- Embedding 客户端（Ollama bge-m3）
-- Milvus 向量存储
-- Session 管理（Redis）
-- 依赖注入容器（Container）
-- RAG 核心逻辑（检索 + 生成）
-- 资料导入工具（cmd/importer）
-
-## 当前功能说明
-
-当前版本实现了基于 Eino 框架的**对话功能**，可以：
-
-- ✅ 通过 Web 界面与 LLM 对话
-- ✅ 支持多种 LLM 后端（Ollama/Deepseek）
-- ✅ 流式显示回答
-- ✅ 根据 Profile 配置不同的系统提示
-- ✅ 支持多场景切换
-
-**注意**: 完整的 RAG 功能需要：
-
-1. 部署 Ollama（Embedding）和 Milvus
-2. 实现向量存储模块
-3. 实现文档导入工具
-4. 实现 RAG 检索逻辑
-
-## 开发指南
-
-详见 [CLAUDE.md](./CLAUDE.md) 和 [需求文档](./docs/requirements/)。
+- ✅ importer、检索、RAG Service、流式聊天已全部打通，可直接体验“博物馆”“游戏”“小说”三个示例。
+- ✅ 支持 Deepseek 与 Ollama 推理后端，Profile 级别可切换模型、提示词与开关。
+- 🚧 规划中：知识库监控、在线热更新 Profile、工具调用扩展。
 
 ## License
 
