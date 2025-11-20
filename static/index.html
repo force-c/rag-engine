@@ -1,0 +1,1805 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title id="page-title">RAG Engine - 智能问答助手</title>
+    <style>
+        :root {
+            --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --primary-color: #667eea;
+            --primary-dark: #764ba2;
+            --bg-color: #0f0f1e;
+            --card-bg: #1a1a2e;
+            --message-user: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --message-assistant: #252541;
+            --text-primary: #ffffff;
+            --text-secondary: #b0b0c8;
+            --border-color: #2a2a4a;
+            --shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            --shadow-lg: 0 20px 60px rgba(0, 0, 0, 0.6);
+            --card-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+            --muted-bg: rgba(255, 255, 255, 0.07);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+            background: var(--bg-color);
+            background-image:
+                radial-gradient(circle at 20% 20%, rgba(102, 126, 234, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(118, 75, 162, 0.1) 0%, transparent 50%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            height: 85vh;
+            background: rgba(26, 26, 46, 0.8);
+            backdrop-filter: blur(20px);
+            border-radius: 24px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow-lg);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Header */
+        .header {
+            background: var(--primary-gradient);
+            padding: 24px 32px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url('data:image/svg+xml,<svg width="100" height="100" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M 20 0 L 0 0 0 20" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="1"/></pattern></defs><rect width="100" height="100" fill="url(%23grid)"/></svg>');
+            opacity: 0.3;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .logo {
+            width: 40px;
+            height: 40px;
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .header h1 {
+            font-size: 24px;
+            font-weight: 700;
+            color: white;
+            letter-spacing: -0.5px;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .profile-selector label {
+            font-size: 14px;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.9);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .sidebar {
+            width: 300px;
+            border-right: 1px solid var(--border-color);
+            background: rgba(26,26,46,0.75);
+            backdrop-filter: blur(15px);
+            display: flex;
+            flex-direction: column;
+        }
+        .sidebar-header {
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .sidebar-title {
+            color: var(--text-primary);
+            font-size: 16px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+        }
+        .sidebar-actions {
+            display: flex;
+            gap: 8px;
+        }
+        .sidebar button {
+            padding: 10px 16px;
+            background: rgba(102, 126, 234, 0.15);
+            color: white;
+            border: 1px solid rgba(102, 126, 234, 0.3);
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.25s ease;
+        }
+        .sidebar button:hover {
+            background: rgba(102, 126, 234, 0.25);
+            border-color: rgba(102, 126, 234, 0.5);
+            transform: translateY(-1px);
+        }
+        .sessions-list {
+            flex: 1;
+            overflow-y: auto;
+        }
+        .sessions-list::-webkit-scrollbar {
+            width: 6px;
+        }
+        .sessions-list::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .sessions-list::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 3px;
+        }
+        .sessions-list::-webkit-scrollbar-thumb:hover {
+            background: #3a3a5a;
+        }
+        .session-item {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-color);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+        .session-item::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 0;
+            background: var(--primary-gradient);
+            transition: width 0.2s ease;
+        }
+        .session-item:hover {
+            background: rgba(102, 126, 234, 0.08);
+        }
+        .session-item.active {
+            background: rgba(102, 126, 234, 0.15);
+        }
+        .session-item.active::before {
+            width: 4px;
+        }
+        .session-title {
+            color: var(--text-primary);
+            font-size: 15px;
+            font-weight: 600;
+        }
+        .session-meta {
+            color: var(--text-secondary);
+            font-size: 12px;
+        }
+        .content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+        .chat-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Chat Card */
+        .chat-card {
+            max-width: 780px;
+            width: 92%;
+            margin: 24px auto;
+            background: rgba(26,26,46,0.72);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            box-shadow: var(--card-shadow);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .chat-card-header {
+            padding: 18px 24px;
+            background: linear-gradient(120deg, rgba(102, 126, 234, 0.15), rgba(15, 16, 35, 0.6));
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 20px;
+        }
+        .chat-session-info {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .chat-session-label {
+            font-size: 12px;
+            letter-spacing: 1px;
+            color: rgba(255, 255, 255, 0.7);
+            text-transform: uppercase;
+        }
+        .chat-session-name {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        .chat-session-meta {
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+        .chat-session-tag {
+            padding: 8px 16px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-primary);
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            white-space: nowrap;
+        }
+        .chat-session-tag.is-idle {
+            background: rgba(255, 255, 255, 0.05);
+            border-style: dashed;
+            color: rgba(255, 255, 255, 0.6);
+        }
+        .chat-card-body { flex:1; }
+        .chat-card-footer { border-top: 1px solid var(--border-color); background: rgba(26,26,46,0.6); }
+
+        .profile-selector select:hover {
+            background: rgba(255, 255, 255, 0.25);
+            border-color: rgba(255, 255, 255, 0.4);
+        }
+
+        .profile-selector select:focus {
+            background: rgba(255, 255, 255, 0.3);
+            box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.2);
+        }
+
+        .profile-selector select option {
+            background: #1a1a2e;
+            color: white;
+        }
+
+        /* Chat Box */
+        .chat-box {
+            flex: 1;
+            overflow-y: auto;
+            padding: 32px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .chat-box::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .chat-box::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .chat-box::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 4px;
+        }
+
+        .chat-box::-webkit-scrollbar-thumb:hover {
+            background: #3a3a5a;
+        }
+
+        /* Welcome Message */
+        .welcome {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-secondary);
+            animation: fadeIn 0.6s ease;
+        }
+
+        .welcome-icon {
+            font-size: 64px;
+            margin-bottom: 24px;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .welcome h2 {
+            font-size: 28px;
+            margin-bottom: 16px;
+            background: var(--primary-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-weight: 700;
+        }
+
+        .welcome p {
+            font-size: 16px;
+            line-height: 1.6;
+            max-width: 500px;
+            margin: 0 auto;
+            color: var(--text-secondary);
+        }
+
+        /* Messages */
+        .message {
+            display: flex;
+            gap: 12px;
+            animation: slideIn 0.4s ease;
+            max-width: 75%;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(15px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.user {
+            align-self: flex-end;
+            flex-direction: row-reverse;
+        }
+
+        .message.assistant {
+            align-self: flex-start;
+        }
+
+        .message-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            flex-shrink: 0;
+            border: 2px solid var(--border-color);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .message.user .message-avatar {
+            background: var(--primary-gradient);
+        }
+
+        .message.assistant .message-avatar {
+            background: var(--message-assistant);
+        }
+
+        .message-content {
+            padding: 16px 20px;
+            border-radius: 16px;
+            word-wrap: break-word;
+            line-height: 1.6;
+            font-size: 15px;
+            position: relative;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        .message.user .message-content {
+            background: var(--message-user);
+            color: white;
+            border-top-right-radius: 4px;
+        }
+
+        .message.assistant .message-content {
+            background: var(--message-assistant);
+            color: var(--text-primary);
+            border-top-left-radius: 4px;
+            border: 1px solid var(--border-color);
+        }
+
+        /* Input Area */
+        .input-area {
+            padding: 16px 20px;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .input-wrapper {
+            flex: 1;
+            position: relative;
+        }
+
+        .input-area input {
+            width: 100%;
+            height: 52px;
+            padding: 0 18px;
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.18);
+            border-radius: 26px;
+            outline: none;
+            color: var(--text-primary);
+            font-size: 15px;
+            transition: all 0.25s ease;
+        }
+
+        .input-area input::placeholder {
+            color: var(--text-secondary);
+        }
+
+        .input-area input:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 6px rgba(102, 126, 234, 0.12);
+            background: rgba(255,255,255,0.12);
+        }
+
+        .input-area button {
+            padding: 14px 22px;
+            background: var(--primary-gradient);
+            color: white;
+            border: none;
+            border-radius: 22px;
+            cursor: pointer;
+            font-size: 15px;
+            font-weight: 600;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            box-shadow: 0 6px 18px rgba(102, 126, 234, 0.35);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            white-space: nowrap;
+        }
+
+        .input-area button#clearSessionBtn {
+            padding: 12px 14px;
+            min-width: auto;
+            background: rgba(255,255,255,0.12);
+            border: 1px solid rgba(255,255,255,0.22);
+        }
+
+        .input-area button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(102, 126, 234, 0.4);
+        }
+
+        .input-area button:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .input-area button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Login Dialog */
+        .login-dialog {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(12px);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .login-box {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 28px;
+            padding: 56px;
+            max-width: 440px;
+            width: 90%;
+            box-shadow: var(--shadow-lg), 0 0 80px rgba(102, 126, 234, 0.2);
+            text-align: center;
+            animation: slideIn 0.4s ease;
+        }
+
+        .login-icon {
+            font-size: 72px;
+            margin-bottom: 28px;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        .login-box h2 {
+            font-size: 32px;
+            margin-bottom: 18px;
+            background: var(--primary-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        .login-box p {
+            font-size: 17px;
+            color: var(--text-secondary);
+            margin-bottom: 36px;
+            line-height: 1.6;
+        }
+
+        .login-box input {
+            width: 100%;
+            padding: 18px 26px;
+            background: rgba(15, 15, 30, 0.6);
+            border: 2px solid var(--border-color);
+            border-radius: 18px;
+            outline: none;
+            color: var(--text-primary);
+            font-size: 16px;
+            transition: all 0.3s ease;
+            margin-bottom: 26px;
+        }
+
+        .login-box input::placeholder {
+            color: var(--text-secondary);
+        }
+
+        .login-box input:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 5px rgba(102, 126, 234, 0.15);
+            background: rgba(15, 15, 30, 0.8);
+        }
+
+        .login-btn {
+            width: 100%;
+            padding: 18px 36px;
+            background: var(--primary-gradient);
+            color: white;
+            border: none;
+            border-radius: 18px;
+            cursor: pointer;
+            font-size: 17px;
+            font-weight: 700;
+            transition: all 0.3s ease;
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.35);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            letter-spacing: 0.3px;
+        }
+
+        .login-btn:hover:not(:disabled) {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.45);
+        }
+
+        .login-btn:active:not(:disabled) {
+            transform: translateY(-1px);
+        }
+
+        .login-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Loading Animation */
+        .loading {
+            display: inline-flex;
+            gap: 4px;
+            align-items: center;
+        }
+
+        .loading-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--primary-color);
+            animation: loadingDot 1.4s infinite ease-in-out;
+        }
+
+        .loading-dot:nth-child(1) {
+            animation-delay: -0.32s;
+        }
+
+        .loading-dot:nth-child(2) {
+            animation-delay: -0.16s;
+        }
+
+        @keyframes loadingDot {
+            0%, 80%, 100% {
+                opacity: 0.3;
+                transform: scale(0.8);
+            }
+            40% {
+                opacity: 1;
+                transform: scale(1.2);
+            }
+        }
+
+        .typing-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            font-size: 14px;
+            padding: 8px 0;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .container {
+                height: 100vh;
+                border-radius: 0;
+                max-width: 100%;
+            }
+
+            body {
+                padding: 0;
+            }
+
+            .header {
+                padding: 16px 20px;
+                flex-direction: column;
+                gap: 16px;
+                align-items: flex-start;
+            }
+
+            .header h1 {
+                font-size: 20px;
+            }
+
+            .profile-selector {
+                width: 100%;
+            }
+
+            .profile-selector select {
+                flex: 1;
+            }
+
+            .chat-box {
+                padding: 20px;
+            }
+
+            .message {
+                max-width: 90%;
+            }
+
+            .input-area {
+                padding: 16px;
+            }
+
+            .input-area button {
+                padding: 16px 24px;
+            }
+        }
+
+        /* Utility Classes */
+        .hidden {
+            display: none;
+        }
+
+        /* Selection */
+        ::selection {
+            background: var(--primary-color);
+            color: white;
+        }
+
+        /* Logged-out simple view */
+        .loggedout {
+            display: none;
+            padding: 24px;
+            height: calc(85vh - 24px);
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        .loggedout-card {
+            background: rgba(26,26,46,0.85);
+            border: 1px solid var(--border-color);
+            border-radius: 24px;
+            padding: 56px 48px;
+            text-align: center;
+            color: var(--text-primary);
+            box-shadow: var(--shadow-lg), 0 0 60px rgba(102, 126, 234, 0.15);
+            max-width: 520px;
+            width: 90%;
+        }
+        .loggedout-card .icon-wrapper {
+            font-size: 88px;
+            margin-bottom: 24px;
+            animation: float 3s ease-in-out infinite;
+        }
+        .loggedout-card h2 {
+            margin-bottom: 16px;
+            font-size: 36px;
+            background: var(--primary-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-weight: 700;
+            letter-spacing: -0.8px;
+        }
+        .loggedout-card p {
+            color: var(--text-secondary);
+            margin-bottom: 40px;
+            font-size: 18px;
+            line-height: 1.7;
+        }
+        .loggedout-card .login-action-btn {
+            width: 100%;
+            padding: 20px 40px;
+            background: var(--primary-gradient);
+            color: white;
+            border: none;
+            border-radius: 18px;
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 18px;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 24px rgba(102, 126, 234, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            letter-spacing: 0.5px;
+        }
+        .loggedout-card .login-action-btn:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 36px rgba(102, 126, 234, 0.5);
+        }
+        .loggedout-card .login-action-btn:active {
+            transform: translateY(-2px);
+        }
+        .loggedout-card .login-action-btn .icon {
+            font-size: 20px;
+        }
+
+        /* Empty state */
+        .empty-sessions { padding: 24px 16px; text-align: center; color: var(--text-secondary); font-size: 14px; }
+        .empty-sessions-icon { font-size: 48px; margin-bottom: 12px; opacity: 0.5; }
+
+        /* Confirm Dialog */
+        .confirm-dialog {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 1001;
+            justify-content: center;
+            align-items: center;
+            background: radial-gradient(circle at 30% 20%, rgba(118, 75, 162, 0.45), transparent 70%),
+                        rgba(5, 6, 23, 0.85);
+            backdrop-filter: blur(18px) saturate(140%);
+            animation: fadeIn 0.25s ease;
+        }
+        .confirm-box {
+            position: relative;
+            background: rgba(26, 26, 46, 0.9);
+            border-radius: 28px;
+            padding: 38px 44px;
+            max-width: 420px;
+            width: min(420px, 90%);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55),
+                        0 10px 25px rgba(102, 126, 234, 0.18);
+            text-align: center;
+            animation: slideIn 0.3s ease;
+            overflow: hidden;
+        }
+        .confirm-box::before {
+            content: '';
+            position: absolute;
+            inset: 1px;
+            border-radius: 26px;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+            pointer-events: none;
+        }
+        .confirm-box::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at top, rgba(102, 126, 234, 0.25), transparent 55%);
+            opacity: 0.8;
+            pointer-events: none;
+        }
+        .confirm-icon {
+            position: relative;
+            z-index: 1;
+            width: 76px;
+            height: 76px;
+            margin: 0 auto 20px;
+            border-radius: 24px;
+            background: rgba(102, 126, 234, 0.12);
+            border: 1px solid rgba(102, 126, 234, 0.35);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 38px;
+            box-shadow: inset 0 0 12px rgba(118, 75, 162, 0.35);
+        }
+        .confirm-box h3 {
+            position: relative;
+            z-index: 1;
+            font-size: 22px;
+            margin-bottom: 10px;
+            color: var(--text-primary);
+            font-weight: 700;
+            letter-spacing: -0.3px;
+        }
+        .confirm-box p {
+            position: relative;
+            z-index: 1;
+            font-size: 15px;
+            color: var(--text-secondary);
+            margin-bottom: 28px;
+            line-height: 1.7;
+        }
+        .confirm-actions {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            gap: 14px;
+        }
+        .confirm-btn {
+            flex: 1;
+            padding: 14px 22px;
+            border-radius: 16px;
+            cursor: pointer;
+            font-size: 15px;
+            font-weight: 600;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+            border: none;
+        }
+        .confirm-btn-cancel {
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text-primary);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+        }
+        .confirm-btn-cancel:hover {
+            background: rgba(255, 255, 255, 0.08);
+            transform: translateY(-1px);
+        }
+        .confirm-btn-confirm {
+            background: var(--primary-gradient);
+            color: white;
+            box-shadow: 0 8px 24px rgba(102, 126, 234, 0.45);
+        }
+        .confirm-btn-confirm:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 12px 28px rgba(102, 126, 234, 0.55);
+        }
+        .confirm-btn-confirm:active,
+        .confirm-btn-cancel:active {
+            transform: translateY(0);
+            box-shadow: none;
+        }
+        @media (max-width: 520px) {
+            .confirm-box {
+                padding: 28px 24px;
+                border-radius: 22px;
+            }
+            .confirm-actions {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div id="loggedOutView" class="loggedout">
+            <div class="loggedout-card">
+                <div class="icon-wrapper">🚀</div>
+                <h2>智能问答助手</h2>
+                <p>开启您的智能对话之旅<br>登录后即可体验强大的 AI 问答功能</p>
+                <button onclick="showLoginDialog()" class="login-action-btn">
+                    <span>立即登录</span>
+                    <span class="icon">→</span>
+                </button>
+            </div>
+        </div>
+
+        <div id="appContent" class="content">
+            <div class="sidebar">
+                <div class="side-top" style="background: var(--primary-gradient); padding: 20px; display:flex; align-items:center; justify-content:space-between;">
+                    <div style="display:flex; align-items:center; gap:12px;">
+                        <div class="logo">🤖</div>
+                        <div style="color:#fff; font-weight:700; font-size:16px; letter-spacing:0.3px;" id="sidebar-title">智能问答助手</div>
+                    </div>
+                    <button id="logoutBtn" onclick="logout()" title="登出"
+                        style="padding:10px 16px; background: rgba(255,255,255,0.25); color: white; border: 1px solid rgba(255,255,255,0.4); border-radius: 12px; cursor: pointer; font-size: 13px; font-weight: 600; transition: all 0.25s ease;">
+                        退出登录
+                    </button>
+                </div>
+                <div class="sidebar-header">
+                    <div class="sidebar-title">会话</div>
+                    <div class="sidebar-actions">
+                        <button onclick="openNewSessionDialog()">新建</button>
+                    </div>
+                </div>
+                <div class="sessions-list" id="sessionsList"></div>
+            </div>
+            <div class="chat-area">
+                <div class="chat-card">
+                    <div class="chat-card-header">
+                        <div class="chat-session-info">
+                            <div class="chat-session-label">当前会话</div>
+                            <div class="chat-session-name" id="chatSessionName">请选择左侧会话</div>
+                            <div class="chat-session-meta" id="chatSessionMeta">点击左侧会话即可开始对话</div>
+                        </div>
+                        <div class="chat-session-tag is-idle" id="chatSessionTag">待连接</div>
+                    </div>
+                    <div class="chat-card-body">
+                        <div class="chat-box" id="chatBox">
+                            <div class="welcome">
+                                <div class="welcome-icon">💬</div>
+                                <h2>欢迎使用</h2>
+                                <p id="welcome-message">您好！我是智能问答助手，请问有什么可以帮您？</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="chat-card-footer">
+                        <div class="input-area">
+                            <div class="input-wrapper">
+                                <input
+                                    type="text"
+                                    id="userInput"
+                                    placeholder="请输入您的问题..."
+                                    onkeypress="if(event.key==='Enter') sendMessage()"
+                                    autocomplete="off"
+                                >
+                            </div>
+                            <button onclick="clearSession()" id="clearSessionBtn" title="清空历史">
+                                <span>🗑️</span>
+                            </button>
+                            <button onclick="sendMessage()" id="sendBtn">
+                                <span>发送</span>
+                                <span>📤</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 登录对话框 -->
+    <div id="loginDialog" class="login-dialog" onclick="closeDialogOnBackdrop(event, 'loginDialog')">
+        <div class="login-box" onclick="event.stopPropagation()">
+            <div class="login-icon">👤</div>
+            <h2>欢迎使用</h2>
+            <p>请输入您的用户ID以继续</p>
+            <input
+                type="text"
+                id="userIdInput"
+                placeholder="请输入用户ID..."
+                onkeypress="if(event.key==='Enter') handleLogin()"
+                autocomplete="off"
+            >
+            <button onclick="handleLogin()" class="login-btn">
+                <span>登录</span>
+                <span>→</span>
+            </button>
+        </div>
+    </div>
+
+    <div id="newSessionDialog" class="login-dialog" onclick="closeDialogOnBackdrop(event, 'newSessionDialog')">
+        <div class="login-box" onclick="event.stopPropagation()">
+            <div class="login-icon">🆕</div>
+            <h2>新建会话</h2>
+            <p>请选择场景以创建会话</p>
+            <select id="newSessionProfileSelect" style="width:100%; padding:12px; background: var(--bg-color); border:2px solid var(--border-color); border-radius:12px; color:white; margin-bottom:24px;"></select>
+            <button onclick="createNewSession()" class="login-btn">
+                <span>创建</span>
+                <span>→</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 确认对话框 -->
+    <div id="confirmDialog" class="confirm-dialog" onclick="closeDialogOnBackdrop(event, 'confirmDialog')">
+        <div class="confirm-box" onclick="event.stopPropagation()">
+            <div class="confirm-icon" id="confirmIcon">⚠️</div>
+            <h3 id="confirmTitle">确认操作</h3>
+            <p id="confirmMessage">您确定要执行此操作吗？</p>
+            <div class="confirm-actions">
+                <button class="confirm-btn confirm-btn-cancel" onclick="closeConfirmDialog(false)">取消</button>
+                <button class="confirm-btn confirm-btn-confirm" onclick="closeConfirmDialog(true)" id="confirmBtn">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let userId = '';          // 当前用户ID
+        let sessionId = '';       // 当前会话ID
+        let isLoading = false;
+        let currentProfile = '';
+        let profiles = [];
+        let profileMap = {};
+        let currentProfileDisplayName = '';
+        let isAuthLoading = false;
+        let confirmCallback = null; // 确认对话框回调函数
+
+        // 关闭对话框（点击背景）
+        function closeDialogOnBackdrop(event, dialogId) {
+            if (event.target.id === dialogId) {
+                document.getElementById(dialogId).style.display = 'none';
+                // 如果是确认对话框，取消操作
+                if (dialogId === 'confirmDialog' && confirmCallback) {
+                    confirmCallback(false);
+                    confirmCallback = null;
+                }
+            }
+        }
+
+        // 显示自定义确认对话框
+        function showConfirm(options) {
+            return new Promise((resolve) => {
+                const dialog = document.getElementById('confirmDialog');
+                const icon = document.getElementById('confirmIcon');
+                const title = document.getElementById('confirmTitle');
+                const message = document.getElementById('confirmMessage');
+                const confirmBtn = document.getElementById('confirmBtn');
+
+                // 设置内容
+                icon.textContent = options.icon || '⚠️';
+                title.textContent = options.title || '确认操作';
+                message.textContent = options.message || '您确定要执行此操作吗？';
+                confirmBtn.textContent = options.confirmText || '确定';
+
+                // 设置回调
+                confirmCallback = resolve;
+
+                // 显示对话框
+                dialog.style.display = 'flex';
+            });
+        }
+
+        // 关闭确认对话框
+        function closeConfirmDialog(result) {
+            const dialog = document.getElementById('confirmDialog');
+            dialog.style.display = 'none';
+
+            if (confirmCallback) {
+                confirmCallback(result);
+                confirmCallback = null;
+            }
+        }
+
+        // 页面加载时检查用户登录状态
+        window.onload = async function() {
+            try {
+                // 检查localStorage中是否有用户ID
+                userId = localStorage.getItem('userId') || '';
+
+                if (!userId) {
+                    // 显示登出视图，隐藏应用内容
+                    document.getElementById('appContent').style.display = 'none';
+                    document.getElementById('loggedOutView').style.display = 'flex';
+                } else {
+                    // 已登录，初始化应用
+                    document.getElementById('loggedOutView').style.display = 'none';
+                    document.getElementById('appContent').style.display = 'flex';
+                    await initializeApp();
+                }
+            } catch (error) {
+                console.error('初始化失败:', error);
+            }
+        };
+
+        // 显示登录对话框
+        function showLoginDialog() {
+            const dialog = document.getElementById('loginDialog');
+            dialog.style.display = 'flex';
+        }
+
+        // 处理用户登录
+        async function handleLogin() {
+            if (isAuthLoading) {
+                console.log('登录请求正在处理中，请勿重复点击');
+                return;
+            }
+
+            const input = document.getElementById('userIdInput');
+            const inputUserId = input.value.trim();
+
+            if (!inputUserId) {
+                alert('请输入用户ID');
+                return;
+            }
+
+            const btns = document.querySelectorAll('.login-btn');
+
+            try {
+                isAuthLoading = true;
+                btns.forEach(b => {
+                    b.disabled = true;
+                    b.textContent = '登录中...';
+                });
+
+                const response = await fetch('/api/auth', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: inputUserId })
+                });
+
+                const result = await response.json();
+
+                if (response.ok && result.success) {
+                    userId = inputUserId;
+                    localStorage.setItem('userId', userId);
+                    document.getElementById('loginDialog').style.display = 'none';
+                    // 切换到应用视图
+                    document.getElementById('loggedOutView').style.display = 'none';
+                    document.getElementById('appContent').style.display = 'flex';
+                    input.value = ''; // 清空输入框
+                    await initializeApp();
+                } else {
+                    throw new Error(result.message || '登录失败，请重试');
+                }
+            } catch (error) {
+                console.error('登录失败:', error);
+                alert('登录失败: ' + error.message);
+            } finally {
+                isAuthLoading = false;
+                btns.forEach(b => {
+                    b.disabled = false;
+                    b.innerHTML = '<span>登录</span><span>→</span>';
+                });
+            }
+        }
+
+        // 初始化应用
+        async function initializeApp() {
+            await loadProfiles();
+            await loadConfig(currentProfile);
+            await loadAllSessions();
+            if (!sessionId && window.latestSession) {
+                currentProfile = window.latestSession.profile_name;
+                sessionId = window.latestSession.session_id;
+                currentProfileDisplayName = profileMap[currentProfile] || window.latestSession.display_name || currentProfile;
+                updateSidebarTitle();
+                updateChatHeader({
+                    displayName: window.latestSession.display_name || currentProfileDisplayName,
+                    messageCount: window.latestSession.message_count,
+                    activityText: window.latestSession.last_active ? `更新 ${window.latestSession.last_active}` : '',
+                    profileLabel: window.latestSession.display_name || currentProfileDisplayName
+                });
+                await loadConfig(currentProfile);
+                await loadChatHistory();
+            }
+        }
+
+        // 更新侧边栏标题
+        function updateSidebarTitle() {
+            const titleElem = document.getElementById('sidebar-title');
+            if (titleElem && currentProfileDisplayName) {
+                titleElem.textContent = currentProfileDisplayName;
+            }
+        }
+
+        function updateChatHeader(details = {}) {
+            const nameElem = document.getElementById('chatSessionName');
+            const metaElem = document.getElementById('chatSessionMeta');
+            const tagElem = document.getElementById('chatSessionTag');
+
+            if (!nameElem || !metaElem || !tagElem) {
+                return;
+            }
+
+            if (!sessionId) {
+                nameElem.textContent = '请选择左侧会话';
+                metaElem.textContent = '点击左侧会话即可开始对话';
+                tagElem.textContent = '待连接';
+                tagElem.classList.add('is-idle');
+                return;
+            }
+
+            const displayName = details.displayName || currentProfileDisplayName || '当前会话';
+            nameElem.textContent = displayName;
+
+            const metaParts = [];
+            if (details.messageCount !== undefined && details.messageCount !== null) {
+                metaParts.push(`${details.messageCount} 条记录`);
+            }
+            if (details.activityText) {
+                metaParts.push(details.activityText);
+            }
+            metaParts.push(`ID ${truncateSessionId(sessionId)}`);
+            metaElem.textContent = metaParts.join(' · ');
+
+            const profileLabel = details.profileLabel || currentProfileDisplayName || '活跃';
+            tagElem.textContent = profileLabel ? `场景 · ${profileLabel}` : '场景未设置';
+            tagElem.classList.remove('is-idle');
+        }
+
+        updateChatHeader();
+
+        // 加载 profiles 列表
+        async function loadProfiles() {
+            try {
+                const response = await fetch('/api/profiles');
+                const data = await response.json();
+                profiles = data.profiles || [];
+                profileMap = {};
+                profiles.forEach(p => { profileMap[p.name] = p.display_name; });
+                currentProfile = data.default_profile || (profiles[0] ? profiles[0].name : '');
+                currentProfileDisplayName = profileMap[currentProfile] || currentProfile;
+                const nsSelect = document.getElementById('newSessionProfileSelect');
+                nsSelect.innerHTML = '';
+                profiles.forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = p.name;
+                    opt.textContent = p.display_name;
+                    nsSelect.appendChild(opt);
+                });
+                updateSidebarTitle();
+            } catch (error) {
+                console.error('加载 Profiles 失败:', error);
+            }
+        }
+
+        // 加载配置
+        async function loadConfig(profileName) {
+            try {
+                const response = await fetch(`/api/config?profile=${profileName}`);
+                const config = await response.json();
+
+                document.getElementById('page-title').textContent = config.title || 'RAG Engine - 智能问答助手';
+                document.getElementById('header-title').textContent = config.title || '智能问答助手';
+                document.getElementById('welcome-message').textContent = config.welcome_message || '您好！请问有什么可以帮您？';
+                document.getElementById('userInput').placeholder = config.placeholder || '请输入您的问题...';
+            } catch (error) {
+                console.error('加载配置失败:', error);
+            }
+        }
+
+        // 截断会话ID显示
+        function truncateSessionId(sessionId) {
+            if (!sessionId || sessionId.length <= 20) return sessionId;
+            // 显示前8位和后8位
+            return sessionId.substring(0, 8) + '...' + sessionId.substring(sessionId.length - 8);
+        }
+
+        // 切换 Profile（仅前端操作，不调用后端切换接口）
+        async function loadAllSessions() {
+            const sessionsList = document.getElementById('sessionsList');
+            sessionsList.innerHTML = '';
+            let all = [];
+            for (const p of profiles) {
+                try {
+                    const resp = await fetch(`/api/sessions?user_id=${userId}&profile_name=${p.name}`);
+                    if (!resp.ok) {
+                        console.error('加载会话失败:', resp.status);
+                        continue;
+                    }
+                    const data = await resp.json();
+                    const items = (data.sessions || []).map(it => ({
+                        session_id: it.session_id,
+                        profile_name: it.profile_name,
+                        display_name: profileMap[it.profile_name] || it.profile_name,
+                        message_count: it.message_count,
+                        last_active: it.last_active
+                    }));
+                    all = all.concat(items);
+                } catch (e) {
+                    console.error('加载会话失败:', e);
+                }
+            }
+            all.sort((a,b) => (new Date(b.last_active) - new Date(a.last_active)));
+
+            // 如果没有会话，显示空状态
+            if (all.length === 0) {
+                sessionsList.innerHTML = `
+                    <div class="empty-sessions">
+                        <div class="empty-sessions-icon">💬</div>
+                        <div>暂无会话</div>
+                        <div style="margin-top:8px; font-size:13px;">点击"新建"创建第一个会话</div>
+                    </div>
+                `;
+                return;
+            }
+
+            if (all.length > 0) { window.latestSession = all[0]; }
+            all.forEach(item => {
+                const d = document.createElement('div');
+                d.className = 'session-item';
+                // 高亮当前会话
+                if (item.session_id === sessionId) {
+                    d.classList.add('active');
+                }
+                d.onclick = () => selectSession(item);
+                d.dataset.sessionId = item.session_id;
+                const title = document.createElement('div');
+                title.className = 'session-title';
+                title.textContent = `${item.display_name}`;
+                const meta = document.createElement('div');
+                meta.className = 'session-meta';
+                meta.textContent = `ID: ${truncateSessionId(item.session_id)} · ${item.last_active} · ${item.message_count}条`;
+                meta.title = `完整ID: ${item.session_id}`; // 鼠标悬停显示完整ID
+                d.appendChild(title);
+                d.appendChild(meta);
+                sessionsList.appendChild(d);
+            });
+        }
+
+        // 选择会话
+        async function selectSession(item) {
+            if (!item || !item.session_id) {
+                console.error('无效的会话信息');
+                return;
+            }
+
+            // 先更新高亮状态
+            document.querySelectorAll('.session-item').forEach(el => {
+                el.classList.remove('active');
+            });
+
+            // 更新当前会话信息
+            sessionId = item.session_id;
+            currentProfile = item.profile_name;
+            currentProfileDisplayName = item.display_name;
+
+            // 立即更新新选中会话的高亮
+            document.querySelectorAll('.session-item').forEach(el => {
+                if (el.dataset.sessionId === sessionId) {
+                    el.classList.add('active');
+                }
+            });
+
+            // 更新UI
+            updateSidebarTitle();
+            updateChatHeader({
+                displayName: item.display_name,
+                messageCount: item.message_count,
+                activityText: item.last_active ? `更新 ${item.last_active}` : '',
+                profileLabel: item.display_name
+            });
+            await loadConfig(currentProfile);
+
+            // 清空聊天框，显示欢迎消息（在加载历史之前）
+            const chatBox = document.getElementById('chatBox');
+            chatBox.innerHTML = `
+                <div class="welcome">
+                    <div class="welcome-icon">💬</div>
+                    <h2>加载中...</h2>
+                    <p id="welcome-message">正在加载会话历史...</p>
+                </div>
+            `;
+
+            // 加载会话历史
+            await loadChatHistory();
+
+            console.log('已切换到会话:', sessionId);
+        }
+
+        function generateSessionId() {
+            return 'session_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+        }
+
+        // 创建新会话
+        function openNewSessionDialog() {
+            const dlg = document.getElementById('newSessionDialog');
+            dlg.style.display = 'flex';
+        }
+
+        async function createNewSession() {
+            const select = document.getElementById('newSessionProfileSelect');
+            const prof = select.value;
+
+            if (!prof) {
+                alert('请选择场景');
+                return;
+            }
+
+            const btn = document.querySelector('#newSessionDialog .login-btn');
+
+            try {
+                if (btn) {
+                    btn.disabled = true;
+                    btn.textContent = '创建中...';
+                }
+
+                const response = await fetch('/api/session/new', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: userId, profile_name: prof })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok || !data.session_id) {
+                    throw new Error(data.error || '创建会话失败');
+                }
+
+                // 更新当前会话信息
+                sessionId = data.session_id;
+                currentProfile = prof;
+                currentProfileDisplayName = profileMap[currentProfile] || currentProfile;
+
+                // 更新UI
+                updateSidebarTitle();
+                updateChatHeader({
+                    displayName: currentProfileDisplayName,
+                    messageCount: 0,
+                    activityText: '刚刚创建',
+                    profileLabel: currentProfileDisplayName
+                });
+                await loadConfig(currentProfile);
+
+                // 清空聊天界面，显示欢迎消息
+                const chatBox = document.getElementById('chatBox');
+                chatBox.innerHTML = `
+                    <div class="welcome">
+                        <div class="welcome-icon">💬</div>
+                        <h2>新会话已创建</h2>
+                        <p id="welcome-message">您好！请问有什么可以帮您？</p>
+                    </div>
+                `;
+
+                // 关闭对话框
+                document.getElementById('newSessionDialog').style.display = 'none';
+
+                // 延迟一小段时间确保后端数据写入完成
+                await new Promise(resolve => setTimeout(resolve, 100));
+
+                // 重新加载会话列表并高亮新会话
+                await loadAllSessions();
+
+                console.log('新会话创建成功:', sessionId);
+            } catch (error) {
+                console.error('创建新会话失败:', error);
+                alert('创建新会话失败: ' + error.message);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<span>创建</span><span>→</span>';
+                }
+            }
+        }
+
+        // 清空会话历史
+        async function clearSession() {
+            if (!sessionId) {
+                alert('当前没有活动会话');
+                return;
+            }
+
+            const confirmed = await showConfirm({
+                icon: '🗑️',
+                title: '清空历史记录',
+                message: '确定要清空当前会话的历史记录吗？此操作不可恢复。',
+                confirmText: '清空'
+            });
+
+            if (!confirmed) {
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/session/clear', {
+                    method: 'DELETE',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        user_id: userId,
+                        profile_name: currentProfile,
+                        session_id: sessionId
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    // 清空聊天界面，使用当前 profile 的配置欢迎消息
+                    const chatBox = document.getElementById('chatBox');
+                    chatBox.innerHTML = `
+                        <div class="welcome">
+                            <div class="welcome-icon">💬</div>
+                            <h2>历史已清空</h2>
+                            <p id="welcome-message">您好！请问有什么可以帮您？</p>
+                        </div>
+                    `;
+
+                    // 重新加载配置以更新欢迎消息
+                    await loadConfig(currentProfile);
+                    updateChatHeader({
+                        displayName: currentProfileDisplayName,
+                        messageCount: 0,
+                        activityText: '刚刚清空',
+                        profileLabel: currentProfileDisplayName
+                    });
+
+                    // 刷新会话列表（更新消息数量）
+                    await loadAllSessions();
+
+                    console.log('会话历史已清空');
+                } else {
+                    throw new Error(data.error || '清空历史失败');
+                }
+            } catch (error) {
+                console.error('清空会话历史失败:', error);
+                alert('清空历史失败: ' + error.message);
+            }
+        }
+
+        // 加载会话历史
+        async function loadChatHistory() {
+            if (!sessionId || !userId || !currentProfile) {
+                console.log('会话信息不完整，无法加载历史');
+                return;
+            }
+
+            try {
+                const response = await fetch(
+                    `/api/chat/history?user_id=${userId}&profile_name=${currentProfile}&session_id=${sessionId}`
+                );
+
+                if (!response.ok) {
+                    throw new Error('加载历史失败: ' + response.status);
+                }
+
+                const data = await response.json();
+
+                if (data.messages && data.messages.length > 0) {
+                    // 清空欢迎消息
+                    const chatBox = document.getElementById('chatBox');
+                    const welcome = chatBox.querySelector('.welcome');
+                    if (welcome) {
+                        welcome.remove();
+                    }
+
+                    // 显示历史消息
+                    data.messages.forEach(msg => {
+                        const isUser = msg.role === 'user';
+                        addMessage(msg.content, isUser);
+                    });
+
+                    console.log('会话历史已加载:', data.messages.length, '条消息');
+                } else {
+                    console.log('该会话暂无历史消息');
+                }
+            } catch (error) {
+                console.error('加载会话历史失败:', error);
+                // 不显示错误提示给用户，只在控制台记录
+            }
+        }
+
+        function addMessage(content, isUser) {
+            const chatBox = document.getElementById('chatBox');
+            const welcome = chatBox.querySelector('.welcome');
+            if (welcome) {
+                welcome.remove();
+            }
+
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${isUser ? 'user' : 'assistant'}`;
+
+            const avatarDiv = document.createElement('div');
+            avatarDiv.className = 'message-avatar';
+            avatarDiv.textContent = isUser ? '👤' : '🤖';
+
+            const contentDiv = document.createElement('div');
+            contentDiv.className = 'message-content';
+            contentDiv.textContent = content;
+
+            messageDiv.appendChild(avatarDiv);
+            messageDiv.appendChild(contentDiv);
+            chatBox.appendChild(messageDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            return contentDiv;
+        }
+
+        async function sendMessage() {
+            if (isLoading) {
+                console.log('消息发送中，请勿重复点击');
+                return;
+            }
+
+            const input = document.getElementById('userInput');
+            const question = input.value.trim();
+
+            if (!question) return;
+
+            if (!sessionId || !currentProfile) {
+                alert('请先选择或创建会话');
+                return;
+            }
+
+            // 验证用户是否已登录
+            if (!userId) {
+                alert('请先登录');
+                showLoginDialog();
+                return;
+            }
+
+            addMessage(question, true);
+            input.value = '';
+
+            isLoading = true;
+            const sendBtn = document.getElementById('sendBtn');
+            const userInput = document.getElementById('userInput');
+            sendBtn.disabled = true;
+            userInput.disabled = true;
+
+            const loadingDiv = addMessage('', false);
+            loadingDiv.innerHTML = '<div class="loading"><div class="loading-dot"></div><div class="loading-dot"></div><div class="loading-dot"></div></div>';
+
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        user_id: userId,
+                        session_id: sessionId,
+                        profile_name: currentProfile,
+                        question: question
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error('请求失败: ' + response.status);
+                }
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let answer = '';
+
+                loadingDiv.textContent = '';
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    const chunk = decoder.decode(value);
+                    const lines = chunk.split('\n');
+
+                    for (const line of lines) {
+                        if (line.startsWith('data: ')) {
+                            const data = line.slice(6);
+                            if (data === '[DONE]') {
+                                break;
+                            }
+                            try {
+                                const json = JSON.parse(data);
+                                if (json.content) {
+                                    answer += json.content;
+                                    loadingDiv.textContent = answer;
+                                    const chatBox = document.getElementById('chatBox');
+                                    chatBox.scrollTop = chatBox.scrollHeight;
+                                }
+                            } catch (e) {
+                                console.error('解析响应失败:', e);
+                            }
+                        }
+                    }
+                }
+
+                if (!answer) {
+                    loadingDiv.textContent = '收到空响应，请重试。';
+                }
+            } catch (error) {
+                console.error('发送消息失败:', error);
+                loadingDiv.textContent = '❌ 抱歉，发生了错误: ' + error.message;
+            } finally {
+                isLoading = false;
+                sendBtn.disabled = false;
+                userInput.disabled = false;
+                userInput.focus();
+            }
+        }
+
+        // 登出，清除本地用户状态并回到登录界面
+        async function logout() {
+            const confirmed = await showConfirm({
+                icon: '👋',
+                title: '退出登录',
+                message: '确定要退出登录吗？退出后需要重新登录才能继续使用。',
+                confirmText: '退出'
+            });
+
+            if (!confirmed) {
+                return;
+            }
+
+            try {
+                // 清除所有状态
+                localStorage.removeItem('userId');
+                userId = '';
+                sessionId = '';
+                currentProfile = '';
+                currentProfileDisplayName = '';
+                profiles = [];
+                profileMap = {};
+                updateChatHeader();
+
+                // 隐藏应用内容，显示简化登录视图
+                document.getElementById('appContent').style.display = 'none';
+                document.getElementById('loggedOutView').style.display = 'flex';
+
+                // 清空登录输入框
+                const input = document.getElementById('userIdInput');
+                if (input) input.value = '';
+
+                // 清空会话列表
+                const sessionsList = document.getElementById('sessionsList');
+                if (sessionsList) sessionsList.innerHTML = '';
+
+                // 清空聊天框
+                const chatBox = document.getElementById('chatBox');
+                if (chatBox) {
+                    chatBox.innerHTML = `
+                        <div class="welcome">
+                            <div class="welcome-icon">💬</div>
+                            <h2>欢迎使用</h2>
+                            <p id="welcome-message">您好！我是智能问答助手，请问有什么可以帮您？</p>
+                        </div>
+                    `;
+                }
+
+                console.log('登出成功');
+            } catch (e) {
+                console.error('登出失败:', e);
+                alert('登出过程中出现问题，但已清除本地状态');
+                // 即使出错也强制刷新页面
+                window.location.reload();
+            }
+        }
+    </script>
+</body>
+</html>

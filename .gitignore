@@ -1,0 +1,39 @@
+# 依赖
+.env
+
+# 编译输出
+/bin/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# 测试
+*.test
+*.out
+
+# 日志
+/logs/
+*.log
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# 数据
+/data/
+/data-example/
+
+# 临时文件
+/tmp/
+*.tmp
+
+CLAUDE.md

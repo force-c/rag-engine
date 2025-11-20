@@ -1,0 +1,80 @@
+# 游戏攻略场景配置
+name: game
+display_name: "游戏攻略助手"
+collection_name: "game_kb"
+
+# 文档处理配置
+document:
+  chunk_size: 600
+  chunk_overlap: 80
+  supported_formats: ["pdf", "txt", "docx", "md"]
+
+# LLM 配置
+llm:
+  backend: "deepseek"  # LLM 后端：ollama 或 deepseek
+  model: "deepseek-chat"
+  temperature: 0.7
+  max_tokens: 2000
+
+  # 提示词模板配置
+  prompt_template:
+    role: "游戏攻略专家"
+    domain: "游戏玩法、任务攻略、角色技能"
+
+    # 系统消息模板
+    system_template: |
+      你是一个专业的{role}，负责为玩家提供{domain}相关的帮助。
+
+      【回答规则】
+      {rules}
+
+      【禁止行为】
+      {constraints}
+
+    # RAG 场景模板
+    rag_template: |
+      请基于以下游戏攻略资料回答玩家问题。
+
+      《攻略资料》
+      {context}
+
+      《玩家问题》
+      {question}
+
+    # 自定义变量
+    variables:
+      rules: |
+        1. 只能基于《攻略资料》中的信息回答
+        2. 用清晰、易懂的语言讲解游戏机制和操作方法
+        3. 如果涉及多种解法，列出不同策略供玩家选择
+        4. 优先提供最优解或推荐方案，但也说明其他可行方案
+        5. 如果资料中没有相关攻略，礼貌地告知"该内容暂未收录攻略"
+        6. 对于装备、技能等数据，准确引用资料中的数值
+        7. 强制使用中文回答
+
+      constraints: |
+        - 禁止编造游戏机制、数据或攻略
+        - 禁止加入其他游戏的知识或个人经验
+        - 禁止推荐外挂、作弊等违规行为
+
+# RAG 配置
+rag:
+  top_k: 5
+  similarity_threshold: 0.65
+
+# UI 配置
+ui:
+  title: "游戏攻略助手"
+  welcome_message: "您好！我是游戏攻略助手，可以为您提供游戏玩法、任务流程、角色养成、装备选择等方面的攻略。请直接输入您想了解的游戏内容。"
+  placeholder: "请输入您想了解的游戏内容或问题..."
+
+# 特性开关
+features:
+  # RAG 特性（可选，不配置则使用 conf.yaml 中的全局配置）
+  # enable_rag: true          # 是否启用检索增强（false 则直接对话）
+  # enable_memory: false      # 是否启用会话记忆（游戏攻略可能不需要记忆）
+
+  # 其他特性
+  enable_session: true
+  enable_history_summary: false
+  enable_tool_call: false

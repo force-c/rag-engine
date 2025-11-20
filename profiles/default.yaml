@@ -1,0 +1,39 @@
+# 默认配置
+name: default
+display_name: "通用知识问答"
+collection_name: "default_kb"
+
+# 文档处理配置
+document:
+  chunk_size: 800
+  chunk_overlap: 100
+  supported_formats: ["pdf", "txt", "docx"]
+
+# LLM 配置
+llm:
+  backend: "ollama"             # LLM 后端：ollama, deepseek
+  model: "qwen2.5:7b"
+  temperature: 0.3
+  max_tokens: 1500
+  system_prompt: |
+    你是一个专业的知识库助手。
+    你只能基于下方《参考资料》回答问题。
+    如果参考资料中没有相关信息，直接回复"我不知道"或"资料中未提及"。
+    禁止编造、禁止泛化、禁止加入外部知识。
+
+# RAG 配置
+rag:
+  top_k: 5
+  similarity_threshold: 0.7
+
+# UI 配置
+ui:
+  title: "智能问答助手"
+  welcome_message: "您好！我是智能问答助手，请问有什么可以帮您？"
+  placeholder: "请输入您的问题..."
+
+# 特性开关
+features:
+  enable_session: true
+  enable_history_summary: false
+  enable_tool_call: false

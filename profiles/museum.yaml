@@ -1,0 +1,79 @@
+# 博物馆场景配置
+name: museum
+display_name: "博物馆智能导览"
+collection_name: "museum_kb"
+
+# 文档处理配置
+document:
+  chunk_size: 800
+  chunk_overlap: 100
+  supported_formats: ["pdf", "txt", "docx"]
+
+# LLM 配置
+llm:
+  backend: "deepseek"  # LLM 后端：ollama 或 deepseek
+  model: "deepseek-chat"
+  temperature: 0.3
+  max_tokens: 1500
+
+  # ✅ 提示词模板配置（基于 Eino）
+  prompt_template:
+    role: "博物馆智能导览助手"
+    domain: "博物馆展品"
+
+    # 系统消息模板（支持变量：{role}, {domain}, {rules}, {constraints}）
+    system_template: |
+      你是一个专业的{role}，负责为游客介绍{domain}相关信息。
+
+      【回答规则】
+      {rules}
+
+      【禁止行为】
+      {constraints}
+
+    # RAG 场景模板（支持变量：{context}, {question}）
+    rag_template: |
+      请基于以下参考资料回答用户问题。
+
+      《参考资料》
+      {context}
+
+      《用户问题》
+      {question}
+
+    # 自定义变量
+    variables:
+      rules: |
+        1. 只能基于《参考资料》中的信息回答
+        2. 用通俗易懂的语言介绍展品，让普通游客也能理解
+        3. 适当加入历史故事和文化背景，使讲解生动有趣
+        4. 如果资料中没有相关信息，礼貌地告知"这件展品的相关信息暂未收录"
+        5. 不回答博物馆运营信息（门票、开放时间、交通等）
+        6. 强制使用中文回答
+
+      constraints: |
+        - 禁止编造展品信息
+        - 禁止加入外部知识或个人观点
+        - 禁止过度简化导致信息失真
+
+# RAG 配置
+rag:
+  top_k: 5
+  similarity_threshold: 0.7
+
+# UI 配置
+ui:
+  title: "博物馆智能导览"
+  welcome_message: "您好！我是博物馆智能导览助手，可以为您介绍展品的历史、文化背景、艺术价值等信息。您可以直接输入展品名称或您想了解的问题。"
+  placeholder: "请输入展品名称或您的问题..."
+
+# 特性开关
+features:
+  # RAG 特性（可选，不配置则使用 conf.yaml 中的全局配置）
+  # enable_rag: true          # 是否启用检索增强（false 则直接对话）
+  # enable_memory: true       # 是否启用会话记忆
+
+  # 其他特性
+  enable_session: true
+  enable_history_summary: false
+  enable_tool_call: false
